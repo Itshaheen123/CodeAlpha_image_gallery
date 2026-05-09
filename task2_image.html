@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Image Gallery — Areeba</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --card: #1c1c28;
+      --accent: #e8c87a;
+      --text: #f0ece0;
+      --muted: #7a7a8c;
+      --border: rgba(232,200,122,0.15);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+    }
+
+    header {
+      padding: 2.5rem 2rem 1.5rem;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+    header::after {
+      content: '';
+      position: absolute;
+      bottom: -1px; left: 50%;
+      transform: translateX(-50%);
+      width: 60px; height: 2px;
+      background: var(--accent);
+    }
+    header h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.8rem, 5vw, 3rem);
+      font-weight: 900;
+    }
+    header h1 span { color: var(--accent); }
+    header p { color: var(--muted); font-size: 0.85rem; letter-spacing: 0.15em; text-transform: uppercase; margin-top: 0.4rem; }
+
+    /* Upload bar */
+    .upload-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      padding: 1.2rem 1.5rem;
+      background: rgba(232,200,122,0.04);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .upload-bar p { color: var(--muted); font-size: 0.85rem; }
+    .upload-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--accent);
+      color: #000;
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 0.55rem 1.4rem;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      letter-spacing: 0.05em;
+    }
+    .upload-label:hover { opacity: 0.85; }
+    #fileInput { display: none; }
+
+    /* Filters */
+    .filters {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 1.5rem 1.5rem 0.5rem;
+    }
+    .filter-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.4rem 1.1rem;
+      border-radius: 50px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.78rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000; font-weight: 600;
+    }
+
+    /* Gallery */
+    .gallery-container { padding: 1.2rem 1.5rem 3rem; max-width: 1200px; margin: 0 auto; }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 1rem;
+    }
+
+    .gallery-item {
+      position: relative;
+      overflow: hidden;
+      border-radius: 10px;
+      background: var(--card);
+      cursor: pointer;
+      border: 1px solid var(--border);
+      aspect-ratio: 4/3;
+      transition: transform 0.3s cubic-bezier(0.4,0,0.2,1), box-shadow 0.3s;
+      animation: fadeUp 0.45s ease both;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .gallery-item:hover {
+      transform: translateY(-5px) scale(1.01);
+      box-shadow: 0 16px 40px rgba(0,0,0,0.5), 0 0 0 1px var(--accent);
+    }
+
+    /* Placeholder image using CSS gradients */
+    .placeholder-img {
+      width: 100%; height: 100%;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 0.6rem;
+      transition: transform 0.5s cubic-bezier(0.4,0,0.2,1);
+    }
+    .gallery-item:hover .placeholder-img { transform: scale(1.06); }
+
+    .placeholder-icon { font-size: 2.8rem; }
+    .placeholder-label {
+      font-family: 'Playfair Display', serif;
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.75);
+      letter-spacing: 0.05em;
+      text-align: center;
+      padding: 0 0.5rem;
+    }
+
+    /* Real images */
+    .real-img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.5s cubic-bezier(0.4,0,0.2,1);
+    }
+    .gallery-item:hover .real-img { transform: scale(1.08); }
+
+    .gallery-overlay {
+      position: absolute; inset: 0;
+      background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 55%);
+      display: flex; flex-direction: column;
+      justify-content: flex-end;
+      padding: 1rem;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .gallery-item:hover .gallery-overlay { opacity: 1; }
+    .gallery-overlay h3 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1rem; color: var(--text); margin-bottom: 0.15rem;
+    }
+    .gallery-overlay .cat-tag { font-size: 0.72rem; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; }
+
+    .expand-icon {
+      position: absolute; top: 0.7rem; right: 0.7rem;
+      width: 32px; height: 32px;
+      background: rgba(232,200,122,0.2);
+      border: 1px solid var(--accent);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    .expand-icon svg { width: 14px; height: 14px; stroke: var(--accent); fill: none; stroke-width: 2; }
+
+    /* Delete button */
+    .delete-btn {
+      position: absolute; top: 0.7rem; left: 0.7rem;
+      width: 28px; height: 28px;
+      background: rgba(248,113,113,0.25);
+      border: 1px solid rgba(248,113,113,0.5);
+      border-radius: 50%; color: #f87171;
+      font-size: 0.8rem; cursor: pointer;
+      display: none; align-items: center; justify-content: center;
+      z-index: 10; transition: background 0.2s;
+      font-family: sans-serif;
+    }
+    .gallery-item:hover .delete-btn { display: flex; }
+    .delete-btn:hover { background: rgba(248,113,113,0.5); }
+
+    /* Empty state */
+    .empty-state {
+      grid-column: 1/-1;
+      text-align: center;
+      padding: 4rem 1rem;
+      color: var(--muted);
+    }
+    .empty-state .icon { font-size: 3rem; margin-bottom: 1rem; }
+    .empty-state p { font-size: 0.9rem; }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed; inset: 0;
+      background: rgba(5,5,10,0.97);
+      z-index: 9999; display: none;
+      align-items: center; justify-content: center;
+      backdrop-filter: blur(12px);
+    }
+    .lightbox.active { display: flex; animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .lb-close {
+      position: fixed; top: 1.2rem; right: 1.2rem;
+      width: 42px; height: 42px; border-radius: 50%;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid var(--border);
+      color: var(--text); font-size: 1.3rem;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s; z-index: 10001;
+    }
+    .lb-close:hover { background: rgba(232,200,122,0.2); }
+
+    .lb-nav {
+      position: fixed; top: 50%; transform: translateY(-50%);
+      width: 44px; height: 44px; border-radius: 50%;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid var(--border);
+      color: var(--text); font-size: 1.3rem;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s, transform 0.2s; z-index: 10001;
+    }
+    .lb-prev { left: 1rem; }
+    .lb-next { right: 1rem; }
+    .lb-nav:hover { background: rgba(232,200,122,0.2); transform: translateY(-50%) scale(1.1); }
+
+    .lightbox-inner {
+      max-width: 88vw; max-height: 88vh;
+      display: flex; flex-direction: column; align-items: center;
+    }
+
+    .lb-img-wrap {
+      border-radius: 8px; overflow: hidden;
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      min-width: 300px; min-height: 220px;
+      max-width: 80vw; max-height: 62vh;
+    }
+
+    .lb-img-wrap .placeholder-img {
+      width: 500px; height: 360px;
+      max-width: 80vw; max-height: 62vh;
+    }
+    .lb-img-wrap .placeholder-icon { font-size: 4rem; }
+    .lb-img-wrap .placeholder-label { font-size: 1.1rem; }
+
+    .lb-img-wrap img {
+      max-width: 80vw; max-height: 62vh;
+      object-fit: contain; display: block;
+    }
+
+    .lb-info { margin-top: 0.8rem; text-align: center; }
+    .lb-info h3 { font-family: 'Playfair Display', serif; font-size: 1.2rem; }
+    .lb-info .lb-cat { color: var(--accent); font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; }
+    .lb-counter { color: var(--muted); font-size: 0.78rem; margin-top: 0.2rem; }
+
+    .lb-thumbs {
+      display: flex; gap: 0.4rem; margin-top: 0.7rem;
+      max-width: 70vw; overflow-x: auto; padding-bottom: 4px;
+    }
+    .lb-thumbs::-webkit-scrollbar { height: 3px; }
+    .lb-thumbs::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 2px; }
+
+    .lb-thumb {
+      width: 50px; height: 36px; border-radius: 4px; cursor: pointer;
+      opacity: 0.4; border: 2px solid transparent;
+      transition: opacity 0.2s, border-color 0.2s; flex-shrink: 0;
+      overflow: hidden; display: flex; align-items: center; justify-content: center;
+    }
+    .lb-thumb.active { opacity: 1; border-color: var(--accent); }
+    .lb-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .lb-thumb .thumb-ph {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem;
+    }
+
+    footer {
+      text-align: center; padding: 1.2rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 0.78rem; letter-spacing: 0.05em;
+    }
+    footer span { color: var(--accent); }
+
+    @media (max-width: 560px) {
+      .gallery-grid { grid-template-columns: repeat(2, 1fr); gap: 0.7rem; }
+      .gallery-container { padding: 1rem 0.8rem 2rem; }
+      .lb-prev { left: 0.3rem; }
+      .lb-next { right: 0.3rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Photo <span>Gallery</span></h1>
+  <p>Image</p>
+</header>
+
+<div class="upload-bar">
+  <p>📁 Upload images:</p>
+  <label class="upload-label" for="fileInput">
+    ⬆ Upload the images
+  </label>
+  <input type="file" id="fileInput" accept="image/*" multiple/>
+</div>
+
+<div class="filters">
+  <button class="filter-btn active" data-filter="all">All</button>
+  <button class="filter-btn" data-filter="nature">🌿 Nature</button>
+  <button class="filter-btn" data-filter="city">🏙 City</button>
+  <button class="filter-btn" data-filter="abstract">🎨 Abstract</button>
+  <button class="filter-btn" data-filter="animals">🦁 Animals</button>
+  <button class="filter-btn" data-filter="uploaded">📤 Uploaded</button>
+</div>
+
+<div class="gallery-container">
+  <div class="gallery-grid" id="gallery"></div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox">
+  <button class="lb-close" id="lbClose">✕</button>
+  <button class="lb-nav lb-prev" id="lbPrev">←</button>
+  <button class="lb-nav lb-next" id="lbNext">→</button>
+  <div class="lightbox-inner">
+    <div class="lb-img-wrap" id="lbImgWrap"></div>
+    <div class="lb-info">
+      <h3 id="lbTitle"></h3>
+      <div class="lb-cat" id="lbCat"></div>
+      <div class="lb-counter" id="lbCounter"></div>
+    </div>
+    <div class="lb-thumbs" id="lbThumbs"></div>
+  </div>
+</div>
+
+<footer>
+  <p> Image Gallery — Built by <span>Areeba sarwar shaheen</span></p>
+</footer>
+
+<script>
+  // Default items with CSS gradients (no internet needed)
+  let galleryData = [
+    { title: 'Mountain Sunrise',  category: 'nature',   icon: '🏔️', gradient: 'linear-gradient(135deg,#1a3a2a,#2d6a4f 40%,#f4a261)' },
+    { title: 'City at Night',     category: 'city',     icon: '🌃', gradient: 'linear-gradient(135deg,#0d1b2a,#1b4965 50%,#f8961e)' },
+    { title: 'Abstract Swirl',    category: 'abstract', icon: '🎨', gradient: 'linear-gradient(135deg,#6a0572,#c77dff 50%,#e040fb)' },
+    { title: 'Lion Portrait',     category: 'animals',  icon: '🦁', gradient: 'linear-gradient(135deg,#7b4f12,#c9883c 60%,#f4d03f)' },
+    { title: 'Forest Fog',        category: 'nature',   icon: '🌲', gradient: 'linear-gradient(135deg,#0f2027,#203a43 50%,#2c5364)' },
+    { title: 'Rainy Street',      category: 'city',     icon: '🌧️', gradient: 'linear-gradient(135deg,#232526,#3a4a5a 60%,#4a6fa5)' },
+    { title: 'Color Explosion',   category: 'abstract', icon: '💥', gradient: 'linear-gradient(135deg,#fc4a1a,#f7b733 50%,#6a11cb)' },
+    { title: 'Eagle in Sky',      category: 'animals',  icon: '🦅', gradient: 'linear-gradient(135deg,#1a1a2e,#16213e 50%,#0f3460)' },
+    { title: 'Desert Dunes',      category: 'nature',   icon: '🏜️', gradient: 'linear-gradient(135deg,#f5cba7,#d4a574 50%,#a0522d)' },
+    { title: 'Neon City',         category: 'city',     icon: '🌆', gradient: 'linear-gradient(135deg,#0d0d0d,#1a0033 50%,#9b00ff)' },
+    { title: 'Geometric Art',     category: 'abstract', icon: '🔷', gradient: 'linear-gradient(135deg,#005c97,#363795 50%,#3a1c71)' },
+    { title: 'Peacock Feather',   category: 'animals',  icon: '🦚', gradient: 'linear-gradient(135deg,#004d40,#00897b 50%,#26c6da)' },
+  ];
+
+  let currentFilter = 'all';
+  let currentIndex  = 0;
+  let visibleData   = [];
+
+  const galleryEl = document.getElementById('gallery');
+
+  function getVisible() {
+    return currentFilter === 'all' ? galleryData : galleryData.filter(d => d.category === currentFilter);
+  }
+
+  function makeImgContent(item, forLightbox = false) {
+    if (item.src) {
+      const img = document.createElement('img');
+      img.src = item.src; img.alt = item.title;
+      if (!forLightbox) img.className = 'real-img';
+      return img;
+    } else {
+      const div = document.createElement('div');
+      div.className = 'placeholder-img';
+      div.style.background = item.gradient;
+      div.innerHTML = `<div class="placeholder-icon">${item.icon}</div><div class="placeholder-label">${item.title}</div>`;
+      return div;
+    }
+  }
+
+  function renderGallery() {
+    galleryEl.innerHTML = '';
+    visibleData = getVisible();
+
+    if (visibleData.length === 0) {
+      galleryEl.innerHTML = `<div class="empty-state"><div class="icon">🖼️</div><p>not found image. pleace upload the image!</p></div>`;
+      return;
+    }
+
+    visibleData.forEach((item, i) => {
+      const div = document.createElement('div');
+      div.className = 'gallery-item';
+      div.dataset.category = item.category;
+      div.style.animationDelay = (i * 0.045) + 's';
+
+      div.appendChild(makeImgContent(item));
+
+      // Overlay
+      const overlay = document.createElement('div');
+      overlay.className = 'gallery-overlay';
+      overlay.innerHTML = `
+        <div class="expand-icon"><svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></div>
+        <h3>${item.title}</h3>
+        <div class="cat-tag">${item.category}</div>`;
+      div.appendChild(overlay);
+
+      // Delete button for uploaded
+      if (item.category === 'uploaded') {
+        const del = document.createElement('button');
+        del.className = 'delete-btn';
+        del.textContent = '✕';
+        del.title = 'Remove';
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
+          galleryData = galleryData.filter(d => d !== item);
+          renderGallery();
+        });
+        div.appendChild(del);
+      }
+
+      div.addEventListener('click', () => {
+        visibleData = getVisible();
+        openLightbox(visibleData.indexOf(item));
+      });
+
+      galleryEl.appendChild(div);
+    });
+  }
+
+  // Filter buttons
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.dataset.filter;
+      renderGallery();
+    });
+  });
+
+  // File upload
+  document.getElementById('fileInput').addEventListener('change', (e) => {
+    Array.from(e.target.files).forEach(file => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        galleryData.push({ title: file.name.replace(/\.[^.]+$/, ''), category: 'uploaded', icon: '📷', src: ev.target.result });
+        renderGallery();
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  });
+
+  // Lightbox
+  const lightbox  = document.getElementById('lightbox');
+  const lbImgWrap = document.getElementById('lbImgWrap');
+  const lbTitle   = document.getElementById('lbTitle');
+  const lbCat     = document.getElementById('lbCat');
+  const lbCounter = document.getElementById('lbCounter');
+  const lbThumbs  = document.getElementById('lbThumbs');
+
+  function openLightbox(idx) {
+    visibleData  = getVisible();
+    currentIndex = idx;
+    const item   = visibleData[idx];
+
+    lbImgWrap.innerHTML = '';
+    lbImgWrap.appendChild(makeImgContent(item, true));
+
+    lbTitle.textContent   = item.title;
+    lbCat.textContent     = item.category;
+    lbCounter.textContent = `${idx + 1} / ${visibleData.length}`;
+
+    lbThumbs.innerHTML = '';
+    visibleData.forEach((vi, i) => {
+      const th = document.createElement('div');
+      th.className = 'lb-thumb' + (i === idx ? ' active' : '');
+      if (vi.src) {
+        th.innerHTML = `<img src="${vi.src}" alt="${vi.title}"/>`;
+      } else {
+        th.innerHTML = `<div class="thumb-ph" style="background:${vi.gradient}">${vi.icon}</div>`;
+      }
+      th.addEventListener('click', () => openLightbox(i));
+      lbThumbs.appendChild(th);
+    });
+
+    setTimeout(() => {
+      const act = lbThumbs.querySelector('.active');
+      if (act) act.scrollIntoView({ behavior:'smooth', inline:'center', block:'nearest' });
+    }, 60);
+
+    lightbox.classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeLightbox() {
+    lightbox.classList.remove('active');
+    document.body.style.overflow = '';
+  }
+
+  document.getElementById('lbClose').addEventListener('click', closeLightbox);
+  lightbox.addEventListener('click', e => { if (e.target === lightbox) closeLightbox(); });
+
+  document.getElementById('lbPrev').addEventListener('click', () => {
+    visibleData = getVisible();
+    currentIndex = (currentIndex - 1 + visibleData.length) % visibleData.length;
+    openLightbox(currentIndex);
+  });
+
+  document.getElementById('lbNext').addEventListener('click', () => {
+    visibleData = getVisible();
+    currentIndex = (currentIndex + 1) % visibleData.length;
+    openLightbox(currentIndex);
+  });
+
+  document.addEventListener('keydown', e => {
+    if (!lightbox.classList.contains('active')) return;
+    if (e.key === 'Escape') closeLightbox();
+    if (e.key === 'ArrowLeft')  { visibleData=getVisible(); currentIndex=(currentIndex-1+visibleData.length)%visibleData.length; openLightbox(currentIndex); }
+    if (e.key === 'ArrowRight') { visibleData=getVisible(); currentIndex=(currentIndex+1)%visibleData.length; openLightbox(currentIndex); }
+  });
+
+  renderGallery();
+</script>
+</body>
+</html>
